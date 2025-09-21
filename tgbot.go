@@ -57,13 +57,7 @@ func (a API) StreamUpdates(ctx context.Context, req StreamUpdatesRequest) <-chan
 		updateConsumeTimer := time.NewTimer(0)
 		defer updateConsumeTimer.Stop()
 
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-			}
-
+		for ctx.Err() == nil{
 			getUpdatesReq.Offset = offset
 			updates, err := a.GetUpdates(ctx, getUpdatesReq)
 			if err != nil {
@@ -72,6 +66,7 @@ func (a API) StreamUpdates(ctx context.Context, req StreamUpdatesRequest) <-chan
 				}
 				errorLogger(ctx, "failed to request updates", "error", err, "request", getUpdatesReq)
 				time.Sleep(backoff)
+
 				continue
 			}
 
@@ -129,7 +124,7 @@ func (a API) GetUpdates(ctx context.Context, req GetUpdatesRequest) ([]Update, e
 	}
 
 	if !resp.OK {
-		return nil, fmt.Errorf("telegram returned error: %s", resp.ErrorDescription)
+		return nil, fmt.Errorf("telegram returned error: %s", resp.Description)
 	}
 
 	return resp.Result, nil
@@ -137,6 +132,7 @@ func (a API) GetUpdates(ctx context.Context, req GetUpdatesRequest) ([]Update, e
 
 func GetUpdates(ctx context.Context, token string, req GetUpdatesRequest) ([]Update, error) {
 	api := NewAPI(token)
+
 	return api.GetUpdates(ctx, req)
 }
 
@@ -167,7 +163,7 @@ func (a API) SendMessage(ctx context.Context, req SendMsgRequest) (Message, erro
 	}
 
 	if !resp.OK {
-		return Message{}, fmt.Errorf("telegram returned error: %s", resp.ErrorDescription)
+		return Message{}, fmt.Errorf("telegram returned error: %s", resp.Description)
 	}
 
 	return resp.Result, nil
@@ -175,6 +171,7 @@ func (a API) SendMessage(ctx context.Context, req SendMsgRequest) (Message, erro
 
 func SendMessage(ctx context.Context, token string, req SendMsgRequest) (Message, error) {
 	api := NewAPI(token)
+
 	return api.SendMessage(ctx, req)
 }
 
@@ -216,6 +213,7 @@ func drainAndCloseResponse(resp *http.Response) error {
 
 	_, drainErr := io.Copy(io.Discard, resp.Body)
 	closeError := resp.Body.Close()
+
 	return errors.Join(
 		errsWrap(drainErr, "failed to drain response body"),
 		errsWrap(closeError, "failed to close response body"),
@@ -229,15 +227,16 @@ func errsWrap(err error, msg string, args ...any) error {
 
 	msg += ": %w"
 	args = append(args, err)
+
 	return fmt.Errorf(msg, args...)
 }
 
 // models start
 
 type TgAPIResponse[T any] struct {
-	OK               bool   `json:"ok"`
-	ErrorDescription string `json:"description"`
-	Result           T      `json:"result"`
+	OK          bool   `json:"ok"`
+	Description string `json:"description"`
+	Result      T      `json:"result"`
 }
 
 // https://core.telegram.org/bots/api#update

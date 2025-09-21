@@ -1,0 +1,41 @@
+version: "2"
+linters:
+  default: all
+  disable:
+    - arangolint
+    - wsl
+    - wsl_v5
+    - wrapcheck
+    - varnamelen
+    - unqueryvet
+    - testpackage
+    - testableexamples
+    - tagliatelle
+    - protogetter
+    - promlinter
+    - mnd
+    - makezero
+    - gosmopolitan
+    - gomodguard
+    - gomoddirectives
+    - godot
+    - gochecknoglobals
+    - ginkgolinter
+    - funlen
+    - funcorder
+    - forbidigo
+    - depguard
+    - unparam
+    - revive
+    - paralleltest
+    - noinlineerr
+    - ireturn
+    - godoclint
+    - exhaustruct
+    - err113
+  exclusions:
+    rules:
+    # Exclude some linters from running on tests files.
+      - path: _test\.go
+        linters:
+          - cyclop

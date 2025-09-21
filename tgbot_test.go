@@ -83,8 +83,8 @@ func TestGetUpdates(t *testing.T) {
 
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			resp := tgbot.TgAPIResponse[[]tgbot.Update]{
-				OK:               false,
-				ErrorDescription: description,
+				OK:          false,
+				Description: description,
 			}
 
 			assertNoError(t, json.NewEncoder(w).Encode(resp))
@@ -162,8 +162,8 @@ func TestSendMessage(t *testing.T) {
 
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			resp := tgbot.TgAPIResponse[tgbot.Message]{
-				OK:               false,
-				ErrorDescription: description,
+				OK:          false,
+				Description: description,
 			}
 
 			assertNoError(t, json.NewEncoder(w).Encode(resp))
@@ -325,6 +325,7 @@ func receiveRequest(t *testing.T, ch <-chan tgbot.GetUpdatesRequest) tgbot.GetUp
 		return req
 	case <-time.After(time.Second):
 		t.Fatal("timeout waiting for request")
+
 		return tgbot.GetUpdatesRequest{}
 	}
 }
