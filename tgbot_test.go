@@ -112,6 +112,101 @@ func TestGetUpdates(t *testing.T) {
 	})
 }
 
+func TestSendMessage(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		expectedReq := tgbot.SendMsgRequest{
+			ChatID: 10,
+			Text:   "hello",
+		}
+
+		expectedMsg := tgbot.Message{
+			ID:   99,
+			Text: expectedReq.Text,
+			Date: 123,
+			From: tgbot.User{ID: 1},
+			Chat: tgbot.Chat{ID: expectedReq.ChatID},
+		}
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			assertEqual(t, http.MethodPost, r.Method)
+			assertEqual(t, "/sendMessage", r.URL.Path)
+
+			var gotReq tgbot.SendMsgRequest
+			assertNoError(t, json.NewDecoder(r.Body).Decode(&gotReq))
+
+			assertEqual(t, expectedReq.ChatID, gotReq.ChatID)
+			assertEqual(t, expectedReq.Text, gotReq.Text)
+
+			resp := tgbot.TgAPIResponse[tgbot.Message]{
+				OK:     true,
+				Result: expectedMsg,
+			}
+
+			assertNoError(t, json.NewEncoder(w).Encode(resp))
+		}))
+		defer srv.Close()
+
+		api := tgbot.API{BaseURL: srv.URL}
+
+		msg, err := api.SendMessage(t.Context(), expectedReq)
+		assertNoError(t, err)
+		assertEqual(t, expectedMsg.ID, msg.ID)
+		assertEqual(t, expectedMsg.Text, msg.Text)
+		assertEqual(t, expectedMsg.Date, msg.Date)
+		assertEqual(t, expectedMsg.From.ID, msg.From.ID)
+		assertEqual(t, expectedMsg.Chat.ID, msg.Chat.ID)
+	})
+
+	t.Run("telegram returns error", func(t *testing.T) {
+		const description = "bad request"
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			resp := tgbot.TgAPIResponse[tgbot.Message]{
+				OK:               false,
+				ErrorDescription: description,
+			}
+
+			assertNoError(t, json.NewEncoder(w).Encode(resp))
+		}))
+		defer srv.Close()
+
+		api := tgbot.API{BaseURL: srv.URL}
+
+		_, err := api.SendMessage(t.Context(), tgbot.SendMsgRequest{ChatID: 1, Text: "hi"})
+		assertError(t, err)
+		assertEqual(t, "telegram returned error: "+description, err.Error())
+	})
+
+	t.Run("request fails", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, writeErr := w.Write([]byte("not-a-json"))
+			assertNoError(t, writeErr)
+		}))
+		defer srv.Close()
+
+		api := tgbot.API{BaseURL: srv.URL}
+
+		_, err := api.SendMessage(t.Context(), tgbot.SendMsgRequest{ChatID: 1, Text: "hi"})
+		assertError(t, err)
+	})
+
+	t.Run("chat id is required", func(t *testing.T) {
+		api := tgbot.API{BaseURL: ""}
+
+		_, err := api.SendMessage(t.Context(), tgbot.SendMsgRequest{Text: "hi"})
+		assertError(t, err)
+		assertEqual(t, "chat_id is required", err.Error())
+	})
+
+	t.Run("text is required", func(t *testing.T) {
+		api := tgbot.API{BaseURL: ""}
+
+		_, err := api.SendMessage(t.Context(), tgbot.SendMsgRequest{ChatID: 1})
+		assertError(t, err)
+		assertEqual(t, "text is required", err.Error())
+	})
+}
+
 func TestStreamUpdates(t *testing.T) {
 	t.Run("delivers updates then closes on cancel", func(t *testing.T) {
 		requestsCh := make(chan tgbot.GetUpdatesRequest, 10)
